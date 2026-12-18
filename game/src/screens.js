@@ -1,6 +1,6 @@
 /** 非战斗界面的 Canvas 屏幕集合，所有文案使用英文。 */
 import { CHAMPIONS } from './champions.js';
-import { CARDS, cardById } from './cards.js';
+import { selectTitleShowcase } from './cards.js';
 import { GAUNTLET, PUZZLES } from './decks.js';
 import { SUITS, RARITY, KEYWORD_RULES, DIFFICULTIES } from './config.js';
 import { drawCard, drawSuit, drawChampionPortrait } from './render.js';
@@ -117,8 +117,8 @@ function drawTitleMotif(ctx) {
   const corners = [
     ['Ember', 90, 118],
     ['Tide', 1190, 118],
-    ['Thorn', 90, 684],
-    ['Star', 1190, 684],
+    ['Thorn', 64, 526],
+    ['Star', 1216, 526],
   ];
   corners.forEach(([suit, x, y]) => drawModeSeal(ctx, x, y, suit.toUpperCase(), suit));
 }
@@ -395,9 +395,26 @@ function drawResultFactsExpanded(ctx, state) {
     ['ROUND', String(state.rounds), palette.gold],
     ['TOTAL DAMAGE', String(state.totalDamage ?? state.damage ?? 0), '#efaa74'],
     ['BIGGEST HIT', String(state.maximumDamage ?? state.maxDamage ?? 0), palette.paper],
+    ['CARDS PLAYED', String(state.cardsPlayed ?? 0), palette.gold],
+    ['MINIONS SUMMONED', String(state.minionsSummoned ?? 0), '#9ad18d'],
+    ['KEYWORDS TRIGGERED', String(state.keywordsTriggered ?? 0), '#91cde0'],
   ];
   values.forEach(([heading, value, color], index) => {
-    drawResultStat(ctx, heading, value, 370 + index * 270, 481, color);
+    const row = Math.floor(index / 3);
+    const column = index % 3;
+    drawResultStat(ctx, heading, value, 370 + column * 270, 419 + row * 94, color);
+  });
+}
+
+/** 在标题屏展示六位冠军及其技能，令游戏阵容一眼可见。 */
+function drawChampionRoster(ctx) {
+  CHAMPIONS.forEach((champion, index) => {
+    const x = 112 + index * 211;
+    const color = (SUITS[champion.suit] ?? SUITS.Neutral).color;
+    rounded(ctx, x - 91, 641, 182, 82, '#292630', 12);
+    drawSuit(champion.suit, x - 65, 669, 15);
+    label(ctx, champion.name, x + 4, 670, 14, palette.gold, 'center', 700);
+    label(ctx, champion.skill.toUpperCase(), x + 4, 697, 13, color, 'center', 700);
   });
 }
 
@@ -603,7 +620,7 @@ function drawVictoryFlourish(ctx, won, time) {
 function drawResultTitle(ctx, won) {
   const title = won ? 'VICTORY' : 'DEFEAT';
   const color = won ? '#f2d492' : '#a7bed6';
-  label(ctx, title, 640, 330, 104, color, 'center', 900);
+  label(ctx, title, 640, 285, 92, color, 'center', 900);
 }
 
 function drawCardRarityCounts(ctx, cards) {
@@ -710,7 +727,7 @@ function drawGauntletRivalCard(ctx, rung, index) {
 
 function drawVictoryBanner(ctx, won) {
   const subtitle = won ? 'THE COURT REMEMBERS YOUR NAME' : 'THE ASHES KEEP YOUR OATH';
-  label(ctx, subtitle, 640, 380, 20, palette.paper, 'center', 500);
+  label(ctx, subtitle, 640, 332, 18, palette.paper, 'center', 500);
 }
 
 function drawCollectionSortHeader(ctx) {
@@ -786,22 +803,20 @@ export function drawTitleScreen(ctx, hits, actions, counts) {
   background(ctx, '', '');
   drawScreenBackdrop(ctx, '#8d704e');
   drawTitleMotif(ctx);
-  for (let index = 0; index < 34; index += 1) {
-    const suit = ['Ember', 'Tide', 'Thorn', 'Star'][index % 4];
-    drawSuit(suit, (index * 197 + 51) % 1280, (index * 113 + 31) % 760, 7 + index % 3 * 3);
-  }
+  const showcase = selectTitleShowcase();
   label(ctx, 'ASHEN COURT', 640, 236, 88, palette.gold, 'center', 700);
   label(ctx, 'A TACTICAL CARD GAME OF FORMATION AND FATE', 640, 286, 22, palette.paper, 'center', 500);
   label(ctx, 'Every formation is a promise. Every turn tests it.', 640, 326, 19, palette.muted, 'center', 400);
-  addButton(ctx, hits, 'QUICK DUEL', 440, 373, 400, actions.quick, true);
+  showcase.forEach((card, index) => drawCard(card, 385 + index * 102, 338, 90, 130, true));
+  addButton(ctx, hits, 'QUICK DUEL', 440, 480, 400, actions.quick, true);
   const modes = [
     ['GAUNTLET', actions.gauntlet], ['DRAFT', actions.draft], ['PUZZLES', actions.puzzles],
     ['COLLECTION', actions.collection], ['HOW TO PLAY', actions.rules],
   ];
-  modes.forEach(([name, action], index) => addButton(ctx, hits, name, 188 + index * 184, 448, 164, action));
-  rounded(ctx, 280, 560, 720, 72, '#28242e');
-  label(ctx, `${counts.cards} CARDS  ·  ${counts.champions} CHAMPIONS  ·  ${counts.rungs} RUNG GAUNTLET  ·  ${counts.puzzles} PUZZLES`, 640, 604, 17, palette.gold, 'center', 600);
-  drawTitleFeatures(ctx);
+  modes.forEach(([name, action], index) => addButton(ctx, hits, name, 188 + index * 184, 535, 164, action));
+  rounded(ctx, 280, 592, 720, 42, '#28242e');
+  label(ctx, `${counts.cards} CARDS  ·  ${counts.champions} CHAMPIONS  ·  ${counts.keywords} KEYWORDS  ·  ${counts.modes} MODES · ${counts.rungs}-RUNG GAUNTLET · ${counts.puzzles} PUZZLES`, 640, 619, 13, palette.gold, 'center', 700);
+  drawChampionRoster(ctx);
   drawScreenDecoration(ctx, 'Neutral');
   label(ctx, 'M  SOUND', 1214, 760, 14, palette.muted, 'right', 400);
 }
@@ -952,8 +967,11 @@ export function drawResultScreen(ctx, hits, won, state, retry, home, time = 0) {
   ctx.restore();
   drawResultTitle(ctx, won);
   drawVictoryBanner(ctx, won);
+  const playerChampion = CHAMPIONS[state.players[0].champion] ?? CHAMPIONS[0];
+  const rivalChampion = CHAMPIONS[state.players[1].champion] ?? CHAMPIONS[0];
+  label(ctx, `YOU · ${playerChampion.name}  VS  RIVAL · ${rivalChampion.name}`, 640, 374, 18, palette.paper, 'center', 700);
   drawResultFactsExpanded(ctx, state);
-  label(ctx, `${state.players[0].life} PLAYER LIFE REMAINING`, 640, 568, 17, palette.paper, 'center', 600);
+  label(ctx, `${Math.max(0, state.players[0].life)} PLAYER LIFE REMAINING`, 640, 604, 17, palette.paper, 'center', 600);
   addButton(ctx, hits, won ? 'PLAY AGAIN' : 'RETRY', 400, 635, 220, retry, true);
   addButton(ctx, hits, 'MAIN MENU', 660, 635, 220, home);
 }

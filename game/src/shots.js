@@ -1,8 +1,9 @@
 /** 可复现摆台工厂：所有战斗单位均由真实规则引擎构建。 */
 
-import { createGame, checkWinner } from './state.js';
-import { createUnit, damageHero, legalAttackTargets } from './rules.js';
+import { createGame } from './state.js';
+import { createUnit, legalAttackTargets } from './rules.js';
 import { cardById } from './cards.js';
+import { simulateGame } from './ai.js';
 
 const TABLE_PLAYER_HAND = Object.freeze(['c2', 'c7', 'c12', 'c21', 'c33', 'c44']);
 const TABLE_ENEMY_HAND = Object.freeze(['c1', 'c2', 'c3', 'c4', 'c5']);
@@ -94,12 +95,6 @@ function prepareTableShot() {
 function prepareResultShot(victory) {
   const state = buildSettledState(victory, 'shot-result');
   state.mode = 'Screenshot Result';
-  state.rounds = 9;
-  state.turn = 18;
-  state.totalDamage = 47;
-  state.maximumDamage = 8;
-  state.damage = 47;
-  if (victory) state.players[0].life = 14;
   state.shot = victory ? 'victory' : 'defeat';
   return state;
 }
@@ -160,16 +155,11 @@ export function auditTableShot(state = prepareTableShot()) {
 }
 
 /** 使用引擎伤害原语构造可验证的真实胜负状态。 */
-export function buildSettledState(victory, seed = 'shot-settled') {
-  const state = createGame(0, 'Screenshot Result', `${seed}-${victory}`);
-  const loser = victory ? 1 : 0;
-  const dealt = damageHero(state.players[loser], state.players[loser].life);
-  state.active = 1 - loser;
-  checkWinner(state);
-  state.rounds = 7;
-  state.totalDamage = dealt;
-  state.maximumDamage = dealt;
-  state.damage = dealt;
+export function buildSettledState(victory) {
+  const fixture = victory ? 'v5-1' : 'v5-def-0';
+  const { state } = simulateGame(fixture, { difficulty: 'normal', maxTurns: 100 });
+  if (state.winner !== (victory ? 0 : 1)) throw new Error('Result screenshot simulation ended unexpectedly');
+  state.mode = 'Screenshot Result';
   return state;
 }
 
@@ -191,7 +181,13 @@ export function validateShotState(state) {
       && facts.hasWard
       && facts.hasThorns;
   }
-  if (state.shot === 'victory') return state.winner === 0 && state.players[1].life <= 0;
-  if (state.shot === 'defeat') return state.winner === 1 && state.players[0].life <= 0;
+  if (state.shot === 'victory' || state.shot === 'defeat') {
+    const won = state.shot === 'victory';
+    const remaining = state.players[0].life;
+    return state.winner === (won ? 0 : 1)
+      && (won ? remaining >= 1 && remaining <= 29 : remaining <= 0)
+      && state.rounds >= 5 && state.cardsPlayed >= 10
+      && state.maximumDamage <= state.totalDamage && state.maximumDamage < 30;
+  }
   return state.shot === 'title';
 }

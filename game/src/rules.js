@@ -87,10 +87,12 @@ export function playCard(state, side, handIndex, target = null, position = null)
   const card = cardById(player.hand[handIndex]);
   const resolvedTarget = target ?? defaultCardTarget(state, side, card);
   const combo = state.cardsPlayedThisTurn > 0;
+  state.cardsPlayed = (state.cardsPlayed ?? 0) + 1;
   player.mana -= cardCost(card, player);
   player.hand.splice(handIndex, 1);
   state.cardsPlayedThisTurn += 1;
   if (card.type === 'unit') {
+    state.minionsSummoned = (state.minionsSummoned ?? 0) + 1;
     const unit = createUnit(card, side, state);
     if (combo && unit.keywords.includes('Combo')) unit.attack += COMBO_ATTACK_BONUS;
     const insertion = position === null ? player.board.length : Math.max(0, Math.min(player.board.length, position));
@@ -98,6 +100,7 @@ export function playCard(state, side, handIndex, target = null, position = null)
     triggerKeyword(state, side, unit, 'Rally');
     if (unit.keywords.includes('Battlecry') || card.effect) resolveEffect(state, side, card.effect, resolvedTarget ?? defaultEffectTarget(state, side, card.effect), card, unit);
   } else {
+    state.spellsCast = (state.spellsCast ?? 0) + 1;
     resolveEffect(state, side, card.effect, resolvedTarget ?? defaultEffectTarget(state, side, card.effect), card, null);
   }
   logEvent(state, `${side === 0 ? 'You' : 'Enemy'} played ${card.name}.`);
@@ -612,6 +615,7 @@ export function summonToken(state, side, tokenId, count = 1) {
 /** 触发指定关键词的即时效果。 */
 export function triggerKeyword(state, side, unit, keyword) {
   if (!unit?.keywords.includes(keyword)) return false;
+  state.keywordsTriggered = (state.keywordsTriggered ?? 0) + 1;
   if (keyword === 'Rally') {
     const board = state.players[side].board;
     const index = board.indexOf(unit);

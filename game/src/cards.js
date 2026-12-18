@@ -1227,6 +1227,14 @@ export function getCard(id) { return CARD_BY_ID.get(id); }
 export function cardById(id) { return getCard(id); }
 /** 按花色筛选收藏卡。 */
 export function cardsBySuit(suit) { return CARDS.filter((card) => card.suit === suit); }
+/** 按五种花色挑选展示卡，优先选择带关键词的随从。 */
+export function selectTitleShowcase(cards = CARDS) {
+  return ['Ember', 'Tide', 'Thorn', 'Star', 'Neutral'].map((suit) => {
+    const suitCards = cards.filter((card) => card.suit === suit);
+    return suitCards.find((card) => card.type === 'unit' && card.keywords?.length > 0)
+      ?? suitCards[0];
+  }).filter(Boolean);
+}
 /** 按稀有度筛选收藏卡。 */
 export function cardsByRarity(rarity) { return CARDS.filter((card) => card.rarity === rarity); }
 /** 搜索英文名称、规则文本及关键词。 */

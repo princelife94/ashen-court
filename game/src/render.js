@@ -467,10 +467,24 @@ function drawSkillButton(player, x, y, active) {
 
 function drawHeroPanel(player, side, callbacks, state) {
   const top = side === 1;
-  const x = top ? 70 : 70;
-  const y = top ? 48 : 655;
+  const x = 70;
+  const y = top ? 48 : 585;
   const champion = CHAMPIONS[player.champion] ?? CHAMPIONS[0];
   const color = top ? '#30252a' : '#242c36';
+  if (!top) {
+    const panelX = 24;
+    const panelY = 586;
+    roundedRect(panelX, panelY, 204, 176, color, 18);
+    strokeRoundedRect(panelX, panelY, 204, 176, suitColor(champion.suit), 18, 2);
+    drawHeroPortrait(champion, panelX + 48, panelY + 43, 32);
+    drawText(champion.name, panelX + 91, panelY + 38, 15, gold);
+    drawText(champion.title, panelX + 91, panelY + 59, 11, '#c3b9aa', 'left', 500);
+    drawCenteredText(String(Math.max(0, player.life)), panelX + 102, panelY + 126, 43, player.life <= 12 ? '#ff6861' : '#fff5df', 900);
+    drawCenteredText('LIFE', panelX + 102, panelY + 153, 12, gold, 800);
+    drawArmorBadge(player.armor, panelX + 177, panelY + 151);
+    hitboxes.push({ x: panelX, y: panelY, w: 204, h: 176, action: () => callbacks.unit({ hero: true, side }, side) });
+    return;
+  }
   roundedRect(x, y, 320, 95, color, 18);
   strokeRoundedRect(x, y, 320, 95, suitColor(champion.suit), 18, 2);
   drawHeroPortrait(champion, x + 49, y + 47, 34);
@@ -478,7 +492,6 @@ function drawHeroPanel(player, side, callbacks, state) {
   drawText(champion.title, x + 93, y + 57, 13, '#c3b9aa', 'left', 500);
   drawHeroHealth(player, x + 272, y + 43);
   drawArmorBadge(player.armor, x + 236, y + 78);
-  if (!top) drawSkillButton(player, x + 335, y + 25, state.active === 0);
   hitboxes.push({ x, y, w: 320, h: 95, action: () => callbacks.unit({ hero: true, side }, side) });
 }
 
@@ -516,7 +529,8 @@ function drawFrozenOverlay(x, y, width, height) {
 }
 
 function drawUnitName(unit, x, y, width) {
-  drawCenteredText(unit.name, x + width / 2, y + 23, 13, paper, 700);
+  const size = unit.name.length > 13 ? 11 : unit.name.length > 10 ? 13 : 15;
+  drawCenteredText(unit.name, x + width / 2, y + 23, size, paper, 700);
 }
 
 function drawUnitStats(unit, x, y, width, height) {
@@ -527,15 +541,22 @@ function drawUnitStats(unit, x, y, width, height) {
 }
 
 function drawUnitKeywords(unit, x, y, width) {
-  const keywords = unit.keywords ?? [];
-  drawKeywordRow(keywords, x + 5, y + 58, width - 10, 0.9);
+  const keyword = (unit.keywords ?? []).find((item) => ['Guard', 'Ward', 'Thorns', 'Cleave', 'Swift'].includes(item));
+  if (!keyword) return;
+  const colors = { Guard: '#b98d50', Ward: '#4b91ad', Thorns: '#57845c', Cleave: '#a95d45', Swift: '#8971b1' };
+  roundedRect(x + 7, y + 35, width - 14, 24, colors[keyword], 7);
+  drawCenteredText(keyword.toUpperCase(), x + width / 2, y + 52, 16, '#fff7e7', 900);
 }
 
 function drawUnit(unit, x, y, side, callbacks, selected = false) {
   const width = 116;
   const height = 124;
   drawUnitFrame(unit, x, y, width, height, side, selected);
-  drawSuit(unit.suit, x + 15, y + 16, 8);
+  context.save();
+  context.globalAlpha = 0.34;
+  drawSuit(unit.suit, x + width / 2, y + 78, 33);
+  context.restore();
+  drawSuit(unit.suit, x + width - 15, y + 16, 8);
   drawUnitName(unit, x, y + 2, width);
   drawUnitKeywords(unit, x, y, width);
   drawUnitStats(unit, x, y, width, height);
@@ -572,12 +593,12 @@ function drawOpponentHand(count) {
 }
 
 function handCardPosition(index, count, selected, hovered) {
-  const fanWidth = Math.min(540, 128 + Math.max(0, count - 1) * 116);
+  const fanWidth = Math.min(790, Math.max(0, count - 1) * 132);
   const step = count > 1 ? fanWidth / (count - 1) : 0;
-  const x = 735 - fanWidth / 2 + step * index;
-  const lift = selected ? 58 : hovered ? 39 : 0;
+  const x = 640 - fanWidth / 2 + step * index;
+  const lift = selected ? 48 : hovered ? 34 : 0;
   const curve = Math.abs(index - (count - 1) / 2) * 2.5;
-  return { x: x - 54, y: 586 + curve - lift, angle: (index - (count - 1) / 2) * 0.018 };
+  return { x: x - 60, y: 588 + curve - lift, angle: (index - (count - 1) / 2) * 0.012 };
 }
 
 function drawPlayableGlow(x, y, width, height, time) {
@@ -589,6 +610,27 @@ function drawPlayableGlow(x, y, width, height, time) {
   context.restore();
 }
 
+function drawHandCardFace(card, x, y, width, height) {
+  drawCardFrame(x, y, width, height, card.rarity);
+  drawGem(x + 23, y + 22, 18, '#4b9bc4', card.cost, 34);
+  drawSuit(card.suit, x + width - 17, y + 17, 9);
+  const nameSize = card.name.length > 17 ? 9 : card.name.length > 13 ? 10 : 12;
+  drawCenteredText(card.name, x + width / 2, y + 58, nameSize, paper, 700);
+  drawCardIllustration(card, x + 8, y + 65, width - 16, 55);
+  const effectY = y + 99;
+  roundedRect(x + 8, effectY, width - 16, 20, 'rgba(17,15,21,0.88)', 4);
+  drawWrappedText((card.text || (card.type === 'unit' ? 'Court ally.' : 'Court spell.')).toUpperCase(), x + 12, effectY + 9, width - 24, 8, paper, 9, 2);
+  const keyword = card.keywords?.[0];
+  const keywordColor = { Guard: '#b98d50', Ward: '#4b91ad', Thorns: '#57845c', Cleave: '#a95d45', Swift: '#8971b1' }[keyword] ?? suitColor(card.suit);
+  roundedRect(x + 8, y + 121, width - 16, 23, keywordColor, 6);
+  const tag = keyword ? keyword.toUpperCase() : card.type.toUpperCase();
+  drawCenteredText(tag, x + width / 2, y + 138, tag.length > 9 ? 12 : 15, '#fff7e7', 900);
+  if (card.type === 'unit') {
+    drawGem(x + 23, y + height - 24, 18, '#bd733d', card.attack, 34);
+    drawGem(x + width - 23, y + height - 24, 18, '#7189c6', card.health, 34);
+  }
+}
+
 function drawPlayerHand(state, callbacks, time) {
   const player = state.players[0];
   const count = player.hand.length;
@@ -597,13 +639,13 @@ function drawPlayerHand(state, callbacks, time) {
     if (!card) return;
     const selected = state.selected === index;
     const position = handCardPosition(index, count, selected, false);
-    const width = 108;
-    const height = 158;
+    const width = 120;
+    const height = 188;
     if (card.cost <= player.mana) drawPlayableGlow(position.x, position.y, width, height, time);
     context.save();
     context.translate(position.x + width / 2, position.y + height / 2);
     context.rotate(position.angle);
-    drawCard(card, -width / 2, -height / 2, width, height, true);
+    drawHandCardFace(card, -width / 2, -height / 2, width, height);
     context.restore();
     hitboxes.push({ x: position.x, y: position.y, w: width, h: height, card, action: () => callbacks.card(index) });
   });
@@ -622,10 +664,9 @@ function drawManaCrystals(player, x, y) {
 }
 
 function drawDeckCounts(player, opponent) {
-  roundedRect(1034, 54, 183, 62, 'rgba(18,17,23,0.8)', 11);
-  drawText(`DECK  ${player.deck.length}`, 1052, 78, 15, paper);
-  drawText(`HAND  ${player.hand.length}`, 1052, 102, 15, gold);
-  drawText(`RIVAL HAND  ${opponent.hand.length || 5}`, 1045, 142, 13, '#c7bec0');
+  roundedRect(1034, 152, 132, 64, 'rgba(18,17,23,0.84)', 11);
+  drawText(`YOU · HAND ${player.hand.length}`, 1048, 178, 13, gold);
+  drawText(`RIVAL · HAND ${opponent.hand.length}`, 1048, 202, 12, '#c7bec0');
 }
 
 function drawTurnBanner(state) {
@@ -655,8 +696,9 @@ function drawBattleActions(state, callbacks) {
   drawActionButton('CONCEDE', 1085, 495, 132, 42, callbacks.surrender, true);
   drawActionButton('HERO SKILL · 2', 1085, 545, 132, 42, callbacks.skill, player.mana >= 2);
   drawActionButton('END TURN', 1085, 595, 132, 52, callbacks.end, state.active === 0, true);
-  drawActionButton(`AI SPEED · ${callbacks.speedLabel ?? '1×'}`, 1085, 655, 132, 36, callbacks.speed, true);
-  drawManaCrystals(player, 826, 704);
+  drawActionButton(`AI SPEED · ${callbacks.speedLabel ?? '1×'}`, 1005, 710, 132, 36, callbacks.speed, true);
+  drawCenteredText('ENERGY', 1080, 418, 16, '#bceeff', 900);
+  drawManaCrystals(player, 970, 442);
   drawDeckCounts(player, state.players[1]);
 }
 
@@ -731,15 +773,26 @@ function drawBoard(state, callbacks) {
 export function drawTable(state, callbacks, time = 0) {
   hitboxes.length = 0;
   drawTableBackground(time);
-  drawOpponentHand(state.players[1].hand.length || 5);
+  drawOpponentHand(state.players[1].hand.length);
   drawHeroPanel(state.players[1], 1, callbacks, state);
   drawHeroPanel(state.players[0], 0, callbacks, state);
   drawBoard(state, callbacks);
+  drawBattlefieldDecorations(state);
+  drawDeckStacks(state);
+  drawOpponentHandCardCount(state.players[1].hand.length);
+  if (state.shot === 'table' && state.shotTarget) {
+    const attacker = state.players[0].board[state.shotAttackerIndex];
+    const defenderIndex = state.players[1].board.findIndex((unit) => unit.id === state.shotTarget);
+    const attackerX = boardStart(state.players[0].board) + state.shotAttackerIndex * 129 + 58;
+    const defenderX = boardStart(state.players[1].board) + defenderIndex * 129 + 58;
+    drawAttackArrow({ x: attackerX, y: 520 }, { x: defenderX, y: 327 }, '#f0cb79');
+  }
   drawTurnBanner(state);
-  drawBattleLog(state.log);
   drawPlayerHand(state, callbacks, time);
   drawBattleActions(state, callbacks);
   drawTargetHighlights(state);
+  drawBattleAccessibilityLabels();
+  drawResourceAndHandCounters(state);
   drawStatusOverlays(state);
 }
 
@@ -767,13 +820,29 @@ function drawResultBackground(won, time) {
 }
 
 function drawResultFacts(state, won) {
-  const damage = state.damage ?? 0;
-  const maximumHit = state.maxDamage ?? Math.min(12, damage);
-  roundedRect(210, 437, 860, 112, 'rgba(39,35,43,0.85)', 18);
-  drawCenteredText(`${state.rounds} ROUNDS`, 360, 485, 28, gold);
-  drawCenteredText(`${damage} TOTAL DAMAGE`, 640, 485, 28, paper);
-  drawCenteredText(`${maximumHit} BIGGEST HIT`, 920, 485, 28, won ? '#ffba75' : '#a9c9e6');
-  drawCenteredText(won ? 'The Court remembers your name.' : 'Even ash can learn to rise again.', 640, 591, 23, '#c7bcae', 500);
+  const facts = [
+    ['ROUND', state.rounds], ['CARDS PLAYED', state.cardsPlayed],
+    ['MINIONS SUMMONED', state.minionsSummoned], ['SPELLS CAST', state.spellsCast],
+    ['KEYWORDS TRIGGERED', state.keywordsTriggered], ['TOTAL DAMAGE', state.totalDamage],
+  ];
+  facts.forEach(([name, value], index) => {
+    const x = 92 + (index % 3) * 365;
+    const y = 404 + Math.floor(index / 3) * 76;
+    roundedRect(x, y, 340, 64, 'rgba(39,35,43,0.92)', 12);
+    drawText(name, x + 18, y + 24, 13, '#c7bcae', 'left', 800);
+    drawText(value, x + 322, y + 48, 28, won ? gold : '#a9c9e6', 'right', 900);
+  });
+  const moments = [
+    ['BIGGEST HIT', state.maximumDamage],
+    ['YOU REMAINING', Math.max(0, state.players[0].life)],
+    ['RIVAL REMAINING', Math.max(0, state.players[1].life)],
+  ];
+  moments.forEach(([name, value], index) => {
+    const x = 175 + index * 310;
+    roundedRect(x, 574, 270, 72, won ? '#493829' : '#293646', 12);
+    drawCenteredText(name, x + 135, 600, 14, '#d6c9b6', 800);
+    drawCenteredText(value, x + 135, 632, 27, won ? '#ffba75' : '#a9c9e6', 900);
+  });
 }
 
 /** 胜负主画面；main.js 通过该函数维持原结果屏接口。 */
@@ -781,10 +850,22 @@ export function drawResult(state, retry, home = () => {}) {
   hitboxes.length = 0;
   const won = state.winner === 0;
   drawResultBackground(won, 0);
-  drawCenteredText(won ? 'VICTORY' : 'DEFEAT', 640, 330, 104, won ? gold : '#9eb5d1', 900);
+  const champion = (index) => CHAMPIONS[state.players[index].champion];
+  const you = champion(0);
+  const rival = champion(1);
+  roundedRect(210, 45, 860, 154, 'rgba(37,33,40,0.94)', 20);
+  drawChampionPortrait(you, 295, 121, 47);
+  drawChampionPortrait(rival, 985, 121, 47);
+  drawCenteredText(`${you.name} · YOU`, 440, 111, 20, gold, 800);
+  drawCenteredText(`${Math.max(0, state.players[0].life)} LIFE`, 440, 145, 23, paper, 900);
+  drawCenteredText('VS', 640, 130, 24, '#d9c7a9', 900);
+  drawCenteredText(`${rival.name} · RIVAL`, 840, 111, 20, '#b9cce2', 800);
+  drawCenteredText(`${Math.max(0, state.players[1].life)} LIFE`, 840, 145, 23, paper, 900);
+  drawCenteredText(won ? 'VICTORY' : 'DEFEAT', 640, 286, 82, won ? gold : '#9eb5d1', 900);
+  drawCenteredText(won ? 'THE COURT REMEMBERS YOUR NAME' : 'GUARD THE FORMATION; NEVER LEAVE A LANE OPEN', 640, 334, 21, '#c7bcae', 700);
   drawResultFacts(state, won);
-  drawActionButton(won ? 'PLAY AGAIN' : 'RETRY', 410, 640, 210, 62, retry, true, true);
-  drawActionButton('MAIN MENU', 660, 640, 210, 62, home, true);
+  drawActionButton(won ? 'PLAY AGAIN' : 'RETRY', 410, 690, 210, 62, retry, true, true);
+  drawActionButton('MAIN MENU', 660, 690, 210, 62, home, true);
 }
 
 function drawTitleBackdrop(time) {
@@ -794,29 +875,28 @@ function drawTitleBackdrop(time) {
   gradient.addColorStop(1, '#141820');
   context.fillStyle = gradient;
   context.fillRect(0, 0, WIDTH, HEIGHT);
-  for (let index = 0; index < 42; index += 1) {
-    const suit = suitOrder[index % suitOrder.length];
-    const x = (index * 197 + 42) % WIDTH;
-    const y = (index * 113 + Math.sin(time + index) * 9 + 32) % HEIGHT;
-    context.save();
-    context.globalAlpha = 0.3;
-    drawSuit(suit, x, y, 8 + index % 3 * 4);
-    context.restore();
-  }
 }
 
 function drawTitle(start) {
   drawTitleBackdrop(0);
-  drawCenteredText('ASHEN COURT', WIDTH / 2, 218, 88, gold, 900);
-  drawCenteredText('THE COURT REMEMBERS EVERY MOVE', WIDTH / 2, 274, 25, '#d8c3a0', 700);
-  drawCenteredText('Formation is fate. Every choice has a cost.', WIDTH / 2, 321, 23, '#b5a99a', 500);
-  drawActionButton('QUICK DUEL', 455, 382, 370, 66, () => start('Quick Duel'), true, true);
+  drawCenteredText('ASHEN COURT', WIDTH / 2, 112, 78, gold, 900);
+  drawCenteredText('THE COURT REMEMBERS EVERY MOVE', WIDTH / 2, 157, 22, '#d8c3a0', 700);
+  drawCenteredText('Formation is fate. Every choice has a cost.', WIDTH / 2, 188, 18, '#b5a99a', 500);
+  const showcase = [0, 1, 2, 3, 4];
+  showcase.forEach((index) => drawCard(CARDS[index], 148 + index * 202, 208, 142, 196, true));
+  drawActionButton('QUICK DUEL', 455, 424, 370, 60, () => start('Quick Duel'), true, true);
   const modes = ['GAUNTLET', 'DRAFT', 'PUZZLES', 'COLLECTION', 'HOW TO PLAY'];
   const modeNames = ['Gauntlet', 'Draft', 'Puzzles', 'Collection', 'How to Play'];
   modes.forEach((mode, index) => {
-    drawActionButton(mode, 120 + index * 210, 480, 190, 54, () => start(modeNames[index]), true);
+    drawActionButton(mode, 120 + index * 210, 505, 190, 48, () => start(modeNames[index]), true);
   });
-  drawCenteredText('60 CARDS  ·  5 SUITS  ·  6 CHAMPIONS  ·  8 RUNG GAUNTLET  ·  12 PUZZLES', 640, 676, 19, '#e7d6b8', 600);
+  drawCenteredText('60 CARDS  ·  5 SUITS  ·  6 CHAMPIONS  ·  8 RUNG GAUNTLET  ·  12 PUZZLES', 640, 594, 17, '#e7d6b8', 700);
+  CHAMPIONS.forEach((champion, index) => {
+    const x = 112 + index * 211;
+    drawSuit(champion.suit, x, 664, 11);
+    drawText(champion.name, x + 19, 660, 12, paper, 'left', 800);
+    drawText(champion.skill.toUpperCase(), x + 19, 682, 11, suitColor(champion.suit), 'left', 700);
+  });
 }
 
 /** 绘制兼容现有 main.js 的主游戏画面分发接口。 */
@@ -943,6 +1023,7 @@ function drawHealthChange(current, maximum, x, y) {
 }
 
 function drawManaCrystalRow(player, x, y) {
+  drawText(`ENERGY ${player.mana}/${player.maxMana}`, x + 110, y - 29, 18, '#bceeff', 'center', 900);
   for (let index = 0; index < 10; index += 1) {
     const filled = index < player.mana;
     const capped = index < player.maxMana;
@@ -971,14 +1052,14 @@ function drawUnitStatusPips(unit, x, y) {
   }
 }
 
-function drawBoardFormationLine(units, y) {
+function drawBoardFormationLine(units, y, guarded = false) {
   if (units.length < 2) return;
   const first = boardStart(units) + 58;
   const last = first + (units.length - 1) * 129;
-  drawLine(first, y, last, y, 'rgba(208,183,136,0.22)', 2);
+  drawLine(first, y, last, y, guarded ? 'rgba(241,200,121,0.68)' : 'rgba(208,183,136,0.22)', guarded ? 4 : 2);
   for (let index = 0; index < units.length - 1; index += 1) {
     const middle = first + index * 129 + 64;
-    drawCircle(middle, y, 3, 'rgba(242,212,146,0.55)');
+    drawCircle(middle, y, guarded ? 5 : 3, guarded ? '#f1c879' : 'rgba(242,212,146,0.55)');
   }
 }
 
@@ -989,9 +1070,11 @@ function drawSideLabel(value, x, y, color) {
   context.restore();
 }
 
-function drawBoardCaptions() {
-  drawSideLabel('RIVAL FORMATION', 420, 190, '#d7adb0');
-  drawSideLabel('YOUR FORMATION', 420, 574, '#c6d7e2');
+function drawBoardCaptions(state) {
+  const hasGuard = state.players[1].board.some((unit) => unit.keywords.includes('Guard'));
+  if (hasGuard) {
+    drawCenteredText('GUARD FIRST · HERO LANE CLOSED', 640, 185, 16, '#f1c879', 900);
+  } else drawSideLabel('RIVAL FORMATION', 420, 190, '#d7adb0');
 }
 
 function drawTurnCounter(state) {
@@ -1084,20 +1167,20 @@ function drawHeroSkillCooldown(player, x, y) {
 }
 
 function drawBattlefieldDecorations(state) {
-  drawBoardFormationLine(state.players[1].board, 326);
+  const guardLine = state.players[1].board.some((unit) => unit.keywords.includes('Guard'));
+  drawBoardFormationLine(state.players[1].board, 331, guardLine);
   drawBoardFormationLine(state.players[0].board, 581);
-  drawBoardCaptions();
+  drawBoardCaptions(state);
   drawTurnCounter(state);
 }
 
 function drawPlayerResourceDetails(player) {
-  drawManaCrystalRow(player, 1013, 696);
-  drawHandLimit(player);
+  drawManaCrystalRow(player, 1013, 445);
 }
 
 function drawCombatStatus(state) {
   drawDeckStacks(state);
-  drawOpponentHandCardCount(state.players[1].hand.length || 5);
+  drawOpponentHandCardCount(state.players[1].hand.length);
   drawBattlefieldDecorations(state);
   drawPlayerResourceDetails(state.players[0]);
   drawLogPanel(state.log);
@@ -1308,23 +1391,12 @@ function drawBattleFieldDetails(state) {
   drawHeroActionPrompt(state);
 }
 
-function drawActionReadiness(state) {
-  const canEndTurn = state.active === 0 && state.winner === null;
-  drawCenteredText(canEndTurn ? 'SPACE  ·  END TURN' : 'WAITING FOR RIVAL', 1151, 670, 10, '#b7ab9e', 600);
-}
-
 function drawHandCardCount(player) {
   drawCenteredText(`HAND ${player.hand.length} / 8`, 1120, 764, 12, gold, 700);
 }
 
-function drawDeckCardCount(player) {
-  drawCenteredText(`DECK ${player.deck.length}`, 1203, 750, 10, '#e0ceb0', 700);
-}
-
 function drawResourceAndHandCounters(state) {
   drawHandCardCount(state.players[0]);
-  drawDeckCardCount(state.players[0]);
-  drawActionReadiness(state);
 }
 
 function drawSelectedUnitOutline(unit, x, y) {

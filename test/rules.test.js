@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, TOKENS, cardById } from '../game/src/cards.js';
+import { CARDS, TOKENS, cardById, selectTitleShowcase } from '../game/src/cards.js';
 import { CHAMPIONS } from '../game/src/champions.js';
 import { GAUNTLET, PUZZLES, PREBUILT_DECKS, validateDeck, auditDecks, draftChoices } from '../game/src/decks.js';
 import { createGame, cloneState, damageHero, createPuzzleState } from '../game/src/state.js';
-import { drawCard, playCard, resolveAttack, legalAttackTargets, endTurn, damageUnit, useHeroSkill, canUnitAttack } from '../game/src/rules.js';
+import { drawCard, playCard, resolveAttack, legalAttackTargets, endTurn, damageUnit, useHeroSkill, canUnitAttack, triggerKeyword } from '../game/src/rules.js';
 import { Random } from '../game/src/random.js';
 import { AI_PROFILES, planAiTurn, simulateGame, findLethal } from '../game/src/ai.js';
 import { KEYWORDS } from '../game/src/config.js';
 import { buildShot, shotNames, auditTableShot, validateShotState } from '../game/src/shots.js';
+test('标题展示卡均来自收藏且覆盖五种花色', () => {
+  const showcase = selectTitleShowcase();
+  assert.equal(showcase.length, 5);
+  assert.ok(showcase.every((card) => CARDS.some((knownCard) => knownCard.id === card.id)));
+  assert.deepEqual(new Set(showcase.map((card) => card.suit)), new Set(['Ember', 'Tide', 'Thorn', 'Star', 'Neutral']));
+});
 
 test('收藏卡、冠军、谜题、阶梯及牌组数量完整', () => {
   assert.equal(CARDS.length, 60);
@@ -48,11 +54,21 @@ test('四种截图摆台由引擎状态构造并满足展示要点', () => {
     const shot = buildShot(name);
     assert.equal(validateShotState(shot.state), true, name);
   }
-  assert.equal(buildShot('victory').state.rounds, 9);
-  assert.equal(buildShot('victory').state.totalDamage, 47);
-  assert.equal(buildShot('victory').state.maximumDamage, 8);
-  assert.equal(buildShot('victory').state.players[0].life, 14);
-  assert.equal(buildShot('defeat').state.winner, 1);
+  for (const [name, winner] of [['victory', 0], ['defeat', 1]]) {
+    const { state } = buildShot(name);
+    assert.equal(state.winner, winner);
+    assert.ok(state.rounds >= 5);
+    assert.ok(state.cardsPlayed >= 10);
+    assert.ok(state.minionsSummoned > 0);
+    assert.ok(state.spellsCast > 0);
+    assert.ok(state.keywordsTriggered > 0);
+    assert.ok(state.totalDamage >= state.maximumDamage);
+    assert.ok(state.maximumDamage < 30);
+    assert.ok(state.players[0].life <= 29);
+    assert.equal(validateShotState(state), true);
+  }
+  assert.ok(buildShot('victory').state.players[0].life > 0);
+  assert.ok(buildShot('defeat').state.players[0].life <= 0);
 });
 
 test('十二关键词均由真实卡牌提供并至少一个可执行样例', () => {
@@ -91,6 +107,26 @@ test('对局持续记录总伤害、最大单次伤害及完整回合数', () =>
   damageUnit(state, 1, state.players[1].board[0], 2);
   assert.equal(state.totalDamage, 7);
   assert.equal(state.maximumDamage, 4);
+});
+
+test('真实出牌结算分别累计卡牌、随从、法术与触发关键词', () => {
+  const state = createGame(0, 'Quick Duel', 'result-counters');
+  const player = state.players[0];
+  player.hand = ['c1'];
+  player.mana = 10;
+  assert.equal(playCard(state, 0, 0), true);
+  assert.equal(state.cardsPlayed, 1);
+  assert.equal(state.minionsSummoned, 1);
+  assert.equal(state.spellsCast, 0);
+  const unit = player.board[0];
+  unit.keywords = ['Rally'];
+  assert.equal(triggerKeyword(state, 0, unit, 'Rally'), true);
+  assert.equal(state.keywordsTriggered, 1);
+  const spell = CARDS.find((card) => card.type === 'spell');
+  player.hand = [spell.id];
+  assert.equal(playCard(state, 0, 0), true);
+  assert.equal(state.cardsPlayed, 2);
+  assert.equal(state.spellsCast, 1);
 });
 
 test('Rally、Freeze、Silence、Battlecry 与技能关键词改变实战状态', () => {

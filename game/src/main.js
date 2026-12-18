@@ -12,6 +12,7 @@ import {
   legalSkillTargets,
 } from './rules.js';
 import { CHAMPIONS } from './champions.js';
+import { KEYWORDS } from './config.js';
 import { CARDS, cardById } from './cards.js';
 import { enumerateActions, rankActions, applyAction } from './ai.js';
 import {
@@ -989,6 +990,8 @@ function drawTitleScreenFrame() {
   const counts = {
     cards: CARDS.length,
     champions: CHAMPIONS.length,
+    keywords: KEYWORDS.length,
+    modes: 6,
     rungs: GAUNTLET.length,
     puzzles: PUZZLES.length,
   };
